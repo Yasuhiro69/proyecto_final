@@ -1,9 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { obtenerItems } from '../../services/api.js'
+import { obtenerItems, eliminarItem } from '../../services/api.js'
 
 //Aviso que enviaremos a App.vue con el ID del item elegido
-const emit = defineEmits(['ver-detalle'])
+const emit = defineEmits(['ver-detalle', 'nuevo', 'editar', 'eliminado'])
 
 const items = ref([])
 const meta = ref(null)
@@ -17,7 +17,7 @@ async function cargarItems(){
     error.value = ''
 
     try{
-        const respuesta = await obtenerItems()
+        const respuesta = await obtenerItems(busqueda.value, pagina.value)
         console.log(respuesta)
         items.value = respuesta.data
         meta.value = respuesta.meta
@@ -43,11 +43,33 @@ function irAPagina(numero){
     pagina.value = numero
     cargarItems()
 }
+
+async function borrar(item){
+    const confirmado = confirm(`¿Eliminar "${item.name}"? Esta accion no se puede deshacer.`)
+    if (!confirmado) return
+
+    try{
+        await eliminarItem(item.id)
+
+        //Si era el unico item de la pagina, regresamos a la anterior
+        if (items.value.length === 1 && pagina.value > 1) {
+            pagina.value--
+        }
+
+        await cargarItems()
+        emit('eliminado')
+        } catch (e) {
+        error.value = e.message
+    }
+}
+
 onMounted(cargarItems)
 </script>
 
 <template>
     <h2>Mis items</h2>
+
+    <button @click="emit('nuevo')">+ Nuevo item</button>
 
     <form @submit.prevent="buscar">
         <input v-model="busqueda" type="search" placeholder="Buscar por nombre" 
@@ -77,6 +99,8 @@ onMounted(cargarItems)
                 <td>{{ item.quantity }}</td>
                 <td>
                     <button @click="emit('ver-detalle', item.id)">Ver detalle</button>
+                    <button @click="emit('editar', item)">Editar</button>
+                    <button @click="borrar(item)">Eliminar</button>
                 </td>
             </tr>
         </tbody>
