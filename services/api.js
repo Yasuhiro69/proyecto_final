@@ -32,11 +32,13 @@ export async function obtenerPerfil() {
 // Hace una peticion a la API usando el token guardado
 async function peticionConToken(ruta, opciones = {}) {
     const token = localStorage.getItem('token')
+
     if (!token) {
         throw new Error('No hay token guardado. Inicia sesión primero.')
     }
 
     let respuesta
+
     try {
         respuesta = await fetch(`${API_URL}${ruta}`, {
             ...opciones,
@@ -55,13 +57,15 @@ async function peticionConToken(ruta, opciones = {}) {
         )
     }
 
-    //Token invalido o expirado
+    // Token invalido o expirado
     if (respuesta.status === 401) {
         localStorage.removeItem('token')
-        throw new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
+        const error = new Error('Tu token no es válido o ya expiró. Vuelve a iniciar sesión.')
+        error.status = 401
+        throw error
     }
 
-    //204 = respuesta sin contenido (la veremos al eliminar en el entregable 5)
+    // 204 = respuesta sin contenido
     if (respuesta.status === 204) {
         return null
     }
@@ -70,8 +74,8 @@ async function peticionConToken(ruta, opciones = {}) {
 
     if (!respuesta.ok) {
         const error = new Error(datos.error || `Error ${respuesta.status}`)
-        // En los errores 422 la API envia los mensajes en cada campo en "details"
         error.detalles = datos.details || {}
+        error.status = respuesta.status
         throw error
     }
 
@@ -84,6 +88,7 @@ export async function obtenerItems(busqueda = '', pagina = 1) {
         page: pagina,
         per_page: 5
     })
+
     if (busqueda) {
         parametros.append('q', busqueda)
     }
